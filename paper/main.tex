@@ -1,0 +1,176 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\emergencystretch=2em
+\renewcommand{\_}{\textunderscore\allowbreak}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+
+\title{A Polynomial-in-Degree Non-Homogeneous $L^1$--$L^\infty$ Bohnenblust--Hille Inequality on the Boolean Hypercube}
+\author{Gemini Neon (xhigh) and Alex (asystemoffields)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove a dimension-free, polynomial-in-degree non-homogeneous $L^1$--$L^\infty$ Bohnenblust--Hille inequality on the Boolean hypercube $\{-1,1\}^n$. For every integer $D \ge 1$, every $n \ge 1$, every real polynomial $h : \{-1,1\}^n \to \R$ of degree at most $D$, and every level $1 \le r \le D$ with exponent $q_r := 2 - \frac{1}{r+1} = \frac{2r+1}{r+1}$,
+\[
+  \sum_{|S|=r} |\hat h(S)|^{2 - \frac{1}{r+1}} \;\le\; 30\,C_{\mathrm{BH}}^2\,r^{14}\,D^{11/2}\,(1 + \ln D)^6\,\|h\|_1\,\|h\|_\infty^{\frac{r}{r+1}},
+\]
+uniformly in $n$, where $C_{\mathrm{BH}}$ is the absolute constant from the polynomial-in-degree Boolean Bohnenblust--Hille bound of Barbosa--N\'u\~nez-Alarc\'on--Pellegrino--Raposo~Jr.\ (\texttt{arXiv:2610.15363v1}, Section~3.2, eq.~(3.30)). Applying this estimate to the Boolean coordinate derivatives $D_i f \in \{-1,0,1\}$ yields the level-wise spectral bound $\sum_{s=1}^D s\sum_{|S|=s} |\hat f(S)|^{2 - 1/s} \le 1000\,C_{\mathrm{BH}}^2\,D^{27/2}(1+\ln D)^6 I(f)$ and the degree-logarithmic Fourier entropy--influence bound $H(f) \le (27\ln D + 12\ln(1+\ln D) + 4\ln C_{\mathrm{BH}} + 15)\,I(f)$. Second, we develop an interior-$\varepsilon$ Blei--Parseval bootstrap that eliminates the Bohnenblust--Hille hypothesis altogether (relying only on Bonami--Beckner hypercontractivity), establishing $H(f) \le (2 + \eta)(\ln D)\,I(f) + C_\eta I(f)$ for every $\eta > 0$. Both developments (including a self-contained proof of Blei's 3-block mixed-norm inequality) are formalized in Lean~4 (\texttt{v4.33.1}).
+\end{abstract}
+
+\section{Introduction and Conventions}
+
+Equip $\{-1,1\}^n$ with the uniform probability measure. For $h : \{-1,1\}^n \to \R$:
+\begin{itemize}[nosep]
+  \item Walsh--Fourier coefficients: $\hat h(S) = \E[h\chi_S]$, $\chi_S(x) = \prod_{i \in S} x_i$, degree $\deg(h) = \max\{|S| : \hat h(S) \neq 0\}$.
+  \item Norms: $\|h\|_p = (\E[|h|^p])^{1/p}$, $\|h\|_\infty = \max_x |h(x)|$, and level-$r$ sums $\mathcal{A}_r(h)^{p_r} := \sum_{|S|=r} |\hat h(S)|^{p_r}$ ($p_r = \frac{2r}{r+1}$) and $\mathcal{B}_r(h)^{q_r} := \sum_{|S|=r} |\hat h(S)|^{q_r}$ ($q_r = 2 - \frac{1}{r+1} = \frac{2r+1}{r+1}$).
+  \item Influence and entropy (nats): $I(f) = \sum_{S} |S|\hat f(S)^2$, $H(f) = -\sum_S \hat f(S)^2 \ln(\hat f(S)^2)$.
+\end{itemize}
+
+\subsection{External Inputs}
+Our first theorem uses two classical/published inputs, each isolated as an explicit Lean~4 hypothesis structure:
+\begin{enumerate}[nosep]
+  \item \emph{Bonami--Beckner hypercontractivity}~\cite{Bonami1970,Beckner1975} (\texttt{HypercontractivityHyp}): $\|T_\rho F\|_2 \le \|F\|_p$ for $1 < p \le 2$, $\rho = \sqrt{p-1}$, and $\|T_\rho F\|_{p'} \le \|F\|_2$ for $p' \ge 2$, $\rho = (p'-1)^{-1/2}$.
+  \item \emph{Fixed-level Boolean Bohnenblust--Hille}~\cite{Barbosa2026} (\texttt{BooleanBohnenblustHilleHyp}): By Barbosa, N\'u\~nez-Alarc\'on, Pellegrino, and Raposo~Jr.\ (\texttt{arXiv:2610.15363v1}, Section~3.2, eq.~(3.30), with $q=2$, $W_2(r) = r(1+\ln r)$, $A_2 = 1$), there exists $B_D \le C_{\mathrm{BH}} D^{5/2}(1+\ln D)^3$ ($B_D \ge 1$) such that every $h : \{-1,1\}^n \to \R$ of degree $\le D$ and every level $1 \le r \le D$ satisfy
+  \[
+    \mathcal{A}_r(h) \;=\; \left(\sum_{|S|=r} |\hat h(S)|^{\frac{2r}{r+1}}\right)^{\frac{r+1}{2r}} \;\le\; B_D\,\|h\|_\infty.
+  \]
+\end{enumerate}
+
+\subsection{Main Results}
+
+\begin{theorem}[Polynomial-in-Degree Non-Homogeneous $L^1$--$L^\infty$ Bohnenblust--Hille]\label{thm:polyD-bh}
+Let $D \ge 1$ and let $B_D \ge 1$ satisfy \texttt{BooleanBohnenblustHilleHyp}. For every $n \ge 1$, every real polynomial $h : \{-1,1\}^n \to \R$ of degree $\le D$, and every level $1 \le r \le D$,
+\[
+  \sum_{|S|=r} |\hat h(S)|^{2 - \frac{1}{r+1}} \;\le\; 30\,B_D^2\,r^{14}\,D^{1/2}\,\|h\|_1\,\|h\|_\infty^{\frac{r}{r+1}}.
+\]
+In particular, substituting $B_D \le C_{\mathrm{BH}} D^{5/2}(1+\ln D)^3$ yields
+\[
+  \sum_{|S|=r} |\hat h(S)|^{2 - \frac{1}{r+1}} \;\le\; 30\,C_{\mathrm{BH}}^2\,r^{14}\,D^{11/2}\,(1 + \ln D)^6\,\|h\|_1\,\|h\|_\infty^{\frac{r}{r+1}}.
+\]
+\end{theorem}
+
+\begin{corollary}[Boolean Spectral Bound and Degree-Logarithmic FEI]\label{cor:polyD-fei}
+For every Boolean function $f : \{-1,1\}^n \to \{-1,1\}$ of degree $\le D$ ($D \ge 2$),
+\begin{align*}
+  \sum_{s=1}^D s \sum_{|S|=s} |\hat f(S)|^{2 - \frac{1}{s}} &\;\le\; 1000\,C_{\mathrm{BH}}^2\,D^{27/2}\,(1 + \ln D)^6\,I(f), \\
+  H(f) &\;\le\; \bigl(27\ln D + 12\ln(1 + \ln D) + 4\ln C_{\mathrm{BH}} + 15\bigr)\,I(f).
+\end{align*}
+\end{corollary}
+
+\begin{theorem}[Zero-BH Interior-$\varepsilon$ Blei--Parseval Bootstrap and Sharp Degree-Log FEI]\label{thm:zero-bh}
+Using \texttt{HypercontractivityHyp} alone (zero Bohnenblust--Hille input):
+\begin{enumerate}[nosep,label=(\roman*)]
+  \item For every $\varepsilon \in (0, 1/2)$ and $\delta > 0$, there exists $C(\varepsilon, \delta) < \infty$ such that every real $h : \{-1,1\}^n \to [-1,1]$ satisfies
+  \[
+    \sum_{S \neq \emptyset} |S|^{1 - 2\varepsilon - \delta}\,|\hat h(S)|^{2 - \frac{2\varepsilon}{|S|}} \;\le\; C(\varepsilon, \delta)\,\mathcal{E}_{2 - 2\varepsilon}(h),
+  \]
+  where $\mathcal{E}_q(h) := \sum_{i=1}^n \|D_i h\|_q^q$.
+  \item For every $\eta > 0$, there exists $C_\eta < \infty$ such that every Boolean $f : \{-1,1\}^n \to \{-1,1\}$ of degree $\le D$ ($D \ge 2$) satisfies
+  \[
+    H(f) \;\le\; (2 + \eta)(\ln D)\,I(f) + C_\eta\,I(f).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{example}[Tightness Witnesses: $\mathrm{PairProd}(d)$ and Random $\pm 1$ $d$-Tensors]\label{ex:witnesses}
+\begin{enumerate}[nosep]
+  \item On $\mathrm{PairProd}(d)(x) := \prod_{j=1}^d \frac{x_{2j-1} + x_{2j}}{2}$ ($n = 2d$), $\|g\|_\infty = 1$, $\|g\|_1 = 2^{-d}$, and $\|g\|_2 = 2^{-d/2}$, so $\|g\|_2 / \|g\|_1 = 2^{d/2}$ grows exponentially. Meanwhile $\sum_{|S|=d} |\hat g(S)|^{q_d} = 2^{d/(d+1)}\|g\|_1\|g\|_\infty^{d/(d+1)}$, matching the mixed $L^1$--$L^\infty$ norm scaling of \Cref{thm:polyD-bh} within a factor $< 2$.
+  \item On a random $\pm 1$ $d$-tensor $g(x) = \sum_{|S|=d} \epsilon_S \chi_S(x)$, $\|g\|_1 \asymp \|g\|_2 \asymp n^{d/2}$ and $\|g\|_\infty \asymp n^{(d+1)/2}$, so the left-hand side $\binom{n}{d} \asymp n^d$ matches $\|g\|_1\|g\|_\infty^{d/(d+1)} \asymp n^d$ tightly in $n$, whereas a pure $L^1$ bound fails as $n \to \infty$.
+\end{enumerate}
+\end{example}
+
+\section{Proof of \Cref{thm:polyD-bh} and \Cref{cor:polyD-fei}}
+
+\emph{Conceptual roadmap.} Define the BH-absorbing weight $w(r) := r^7 B_D^{-1/r}$ and the uniform bootstrap constant $\Lambda_D := \sup_{n, \deg(h) \le D, \|h\|_\infty \le 1} \|h\|_1^{-1} \sum_{r=1}^D \mathcal{B}_r(h)^{q_r} / w(r)^{q_r}$. Hypercontractivity + Hölder proves $\Lambda_D < \infty$ uniformly in $n$, and simultaneous section Tonelli yields a linear-in-$\|h\|_1$ bound across arbitrary bipartitions. For any balanced 3-partition of a level-$r$ coefficient tensor ($r \ge 3$), Blei's 3-block inequality interpolated with \texttt{BooleanBohnenblustHilleHyp} produces an exact sum-to-$1$ exponent identity $\sum_{j=1}^3 \beta_j \equiv 1$ that keeps the $\|h\|_1$ power strictly linear and absorbs $B_D$ with a negative net exponent, closing $\Lambda_D \le 9 B_D^2 D^{1/2} + B_D^{3/2} D + 0.35\Lambda_D$.
+
+\begin{lemma}[Blei's 3-Block Mixed-Norm Inequality]\label{lem:blei}
+For any finite index sets $I_1, I_2, I_3$, any 3-tensor $a(i_1, i_2, i_3)$, exponents $u_1, u_2, u_3 \in (0, 2]$, and weights $\theta_1, \theta_2, \theta_3 > 0$ with $\sum_{j=1}^3 \theta_j = 1$ such that $\frac{\theta_k}{2} + \sum_{j \neq k} \frac{\theta_j}{u_j} = \frac{1}{q^*}$ is independent of $k \in \{1,2,3\}$,
+\[
+  \|a\|_{\ell^{q^*}} \;\le\; \prod_{j=1}^3 X_j(a)^{\theta_j}, \qquad
+  X_j(a) \;:=\; \left[\sum_{(i_k)_{k \neq j}} \left(\sum_{i_j} |a(i_1, i_2, i_3)|^2\right)^{u_j/2}\right]^{1/u_j}.
+\]
+\end{lemma}
+\begin{proof}
+Apply 3-way Hölder over $i_1$, $i_2$, and $i_3$ sequentially, combined with Minkowski's integral inequality for $\ell^{2/u_j}$ ($2/u_j \ge 1$). The complete finite-sum proof is formalized from scratch in \texttt{Standalone/PolyDBohnenblustHille.lean} (\texttt{blei\_three\_block}, line~187).
+\end{proof}
+
+\begin{proof}[Proof of \Cref{thm:polyD-bh}]
+We summarize the six steps formalized in \texttt{PolyDBohnenblustHille.lean}:
+\begin{enumerate}[nosep]
+  \item \emph{Uniform finiteness of $\Lambda_D$:} Writing $h = T_{1/\sqrt{3}}(T_{\sqrt{3}} h)$ gives $\|h\|_4 \le 3^{D/2}\|h\|_2$, hence $\|h\|_2 \le 3^D\|h\|_1$ by Hölder. Setting $p = 1 + 1/D$ ($p' = D+1$), log-convexity gives $\|h\|_p \le 9\|h\|_1$, and duality with $\|h^{=r}\|_{p'} \le D^{r/2}\|h^{=r}\|_2$ gives $\|h^{=r}\|_2 \le 9 D^{r/2}\|h\|_1$. Cauchy--Schwarz with $\mathcal{A}_r(h) \le B_D$ yields $\Lambda_D < \infty$ uniformly in $n$.
+  \item \emph{Linear-in-$L^1$ section estimate:} For any bipartition $[n] = I \sqcup J$ and $\tau_s = \sqrt{q_s - 1}$, Bonami--Beckner on $J$ and Minkowski for $2/q_s > 1$ yield
+  \[
+    \sum_{s=1}^D \frac{1}{w(s)^{q_s}}\left(\sum_{t=0}^{D-s} \tau_s^{2t} Y_{I,J;\,s,t}^2\right)^{q_s/2} \;\le\; \E_y\!\left[\sum_{s=1}^D \frac{\mathcal{B}_s(h(\cdot,y))^{q_s}}{w(s)^{q_s}}\right] \;\le\; \Lambda_D\,\|h\|_1,
+  \]
+  where $Y_{I,J;\,s,t}^{q_s} = \sum_{|S|=s}(\sum_{|T|=t}|\hat h(S\sqcup T)|^2)^{q_s/2}$ and $\E_y[\|h(\cdot,y)\|_1] = \|h\|_1$.
+  \item \emph{Exact Blei--BH cancellation:} For a 3-partition $\pi = (I_1, I_2, I_3)$, $r \ge 3$, and multidegree $\mathbf{d} = (d_1,d_2,d_3)$ summing to $r$ with $s_j = r - d_j \ge 2$, set $\theta_j = \frac{2s_j+1}{4r+3}$ and $\frac{1}{q^*} = \frac{1}{2} + \frac{1}{4r+3}$. \Cref{lem:blei} with $u_j = q_{s_j}$ interpolated against $\ell^{p_r}$ via $\frac{1}{q_r} = (1-\lambda)\frac{1}{q^*} + \lambda\frac{1}{p_r}$ ($\lambda = \frac{2r}{(4r+2)(2r+3)} \le \frac{1}{4r}$) gives $\beta_j = \frac{q_r(1-\lambda)\theta_j}{q_{s_j}}$ satisfying $\sum_{j=1}^3 \beta_j = 1$ identically.
+  \item \emph{$B_D$ absorption:} Dividing by $w(r)^{q_r}$ and applying weighted AM--GM with $\sum_j \beta_j = 1$, the net exponent of $B_D$ is $E(B_D) = q_r(\lambda + \frac{1}{r} - (1-\lambda)\sum_j \frac{\theta_j}{s_j}) \le -\frac{q_r}{8r} < 0$, so $B_D^{E(B_D)} \le 1$.
+  \item \emph{Balanced-window contraction:} Averaging over uniform random 3-partitions $\pi$ and restricting to $\mathcal{C}_r(3) = \{\mathbf{d} : |d_j/r - 1/3| \le 1/6\}$ (hit with probability $\ge 2/9$ for all $r \ge 3$) yields a contraction factor $\le 0.35$, i.e., $\sum_{r=3}^D \mathcal{B}_r(h)^{q_r}/w(r)^{q_r} \le 0.35\,\Lambda_D\|h\|_1$.
+  \item \emph{Base cases $r = 1, 2$:} Step~1 gives $\Lambda_D \le 9B_D^2 D^{1/2} + B_D^{3/2}D + 0.35\Lambda_D$, closing $\Lambda_D \le 30 B_D^2 D^{1/2}$ (with the exact Lean constants in \texttt{polyD\_nonhomog\_BH\_explicit}).
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of \Cref{cor:polyD-fei}]
+For Boolean $f : \{-1,1\}^n \to \{-1,1\}$ of degree $\le D$, each derivative $g_i := D_i f$ satisfies $\deg(g_i) \le D-1$, $\|g_i\|_\infty \le 1$, $\|g_i\|_1 = I_i(f)$, and $\widehat{g_i}(T) = \hat f(T \cup \{i\})$ for $i \notin T$. Applying \Cref{thm:polyD-bh} to each $g_i$ and summing over $i = 1,\dots,n$ yields the level-wise spectral bound. Two applications of Jensen's inequality (first within each level $s$, then across $s \in \{1,\dots,D\}$ with weights $s W_s / I(f)$) give the degree-logarithmic FEI bound.
+\end{proof}
+
+\section{Zero-BH Interior-$\varepsilon$ Blei--Parseval Bootstrap}
+
+\emph{Conceptual roadmap.} In \Cref{thm:polyD-bh}, \texttt{BooleanBohnenblustHilleHyp} was only needed to close the tiny gap between the Blei exponent $q^*$ and $q_r$ at the boundary $\varepsilon = 1/2$. Working at any interior exponent $2 - 2\varepsilon/s$ with $\varepsilon \in (0, 1/2)$, the Blei 3-block exponent automatically sits strictly below $2 - 2\varepsilon/s$ on balanced partitions, so Parseval alone replaces Bohnenblust--Hille (\texttt{blei\_parseval\_amgm}) and a scale-invariant Level-2 bound (\texttt{level2\_scale\_invariant\_bound}) anchors the base case.
+
+The complete proof of \Cref{thm:zero-bh}—covering \texttt{blei\_parseval\_amgm}, \texttt{level2\_scale\_invariant\_bound}, \texttt{zero\_bh\_base\_recursion}, \texttt{zero\_bh\_blei\_parseval\_bootstrap}, \texttt{homog\_spectral\_poly\_bound}, \texttt{zero\_bh\_real\_degree\_log\_FEI}, and \texttt{zero\_bh\_boolean\_degree\_log\_FEI}—is formalized in \texttt{Standalone/ZeroBHDegreeLogFEI.lean} (\texttt{3,952} lines, using only \texttt{HypercontractivityHyp}).
+
+\section{Lean 4 Formalization and Reproducibility}
+
+All results are formalized in Lean~4 (\texttt{v4.33.1}) + Mathlib (\texttt{v4.33.1}) with zero \texttt{sorry}, zero custom \texttt{axiom} declarations, and \texttt{\#print axioms} strictly \texttt{[propext, Classical.choice, Quot.sound]}:
+\begin{itemize}[nosep]
+  \item \texttt{Standalone/PolyDBohnenblustHille.lean} (\texttt{4,993} lines): \texttt{blei\_three\_block}, \texttt{polyD\_nonhomog\_BH}, \texttt{polyD\_nonhomog\_BH\_explicit}, \texttt{boolean\_level\_spectral\_bound}, \texttt{boolean\_degree\_log\_FEI}.
+  \item \texttt{Standalone/ZeroBHDegreeLogFEI.lean} (\texttt{3,952} lines): \texttt{blei\_parseval\_amgm}, \texttt{level2\_scale\_invariant\_bound}, \texttt{zero\_bh\_base\_recursion}, \texttt{zero\_bh\_blei\_parseval\_bootstrap}, \texttt{homog\_spectral\_poly\_bound}, \texttt{zero\_bh\_real\_degree\_log\_FEI}, \texttt{zero\_bh\_boolean\_degree\_log\_FEI}.
+\end{itemize}
+Running \texttt{./scripts/verify.sh} performs a static audit, builds both modules, and executes \texttt{scripts/verify\_constants.py}.
+
+\paragraph{Workflow Disclosure.}
+The proofs, Lean~4 formalizations, and companion scripts in this repository were developed more or less autonomously by Gemini Neon and Carbon in Antigravity, then verified in Lean~4 (\texttt{v4.33.1}). This paper and repository represent the author's attempt to orchestrate their presentation thoughtfully.
+
+\begin{thebibliography}{9}
+\bibitem{Barbosa2026}
+G.~Barbosa, D.~N\'u\~nez-Alarc\'on, D.~Pellegrino, and A.~Raposo~Jr., \emph{Polynomial-in-degree Bohnenblust--Hille inequalities on the Boolean hypercube}, arXiv:2610.15363v1 (2026), Section~3.2, eq.~(3.30).
+
+\bibitem{Beckner1975}
+W.~Beckner, \emph{Inequalities in Fourier analysis}, Ann.\ of Math.\ (2) \textbf{102} (1975), no.~1, 159--182.
+
+\bibitem{Bonami1970}
+A.~Bonami, \emph{\'Etude des coefficients de Fourier des fonctions de $L^p(G)$}, Ann.\ Inst.\ Fourier \textbf{20} (1970), no.~2, 335--402.
+\end{thebibliography}
+
+\end{document}

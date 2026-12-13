@@ -1,0 +1,14 @@
+name = "poly_degree_bohnenblust_hille"
+keywords = ["math", "lean4", "boolean-analysis"]
+defaultTargets = ["Standalone"]
+
+[leanOptions]
+pp.unicode.fun = true
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "Standalone"
